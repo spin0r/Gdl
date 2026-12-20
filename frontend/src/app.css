@@ -1,5 +1,5 @@
 @import "tailwindcss" source(".");
-@import "./hero.css";
+@import "./workspace.css";
 @font-face {
   font-family: Mona;
   src: url("./mona-sans.woff2") format("woff2");
@@ -8,45 +8,64 @@
 }
 @theme inline {
   --font-sans: Mona, system-ui, sans-serif;
-  --color-base: var(--base);
+  /* Keep text-base reserved for Tailwind's font size. */
+  --color-canvas: var(--canvas);
   --color-panel: var(--panel);
   --color-line: var(--line);
   --color-muted: var(--muted);
-  --color-accent: var(--accent);
+  --color-accent: var(--ink);
   --color-hover: var(--hover);
+  --color-danger: var(--danger);
 }
 :root {
   color-scheme: dark;
-  --base: #101012;
-  --panel: #19191c;
-  --line: #ffffff1c;
-  --muted: #acacb6;
+  --canvas: #060606;
+  --panel: #131313;
+  --field: #0b0b0b;
+  --ink: #f6f6f6;
+  --muted: #ababab;
+  --edge: #373737;
+  --line: #272727;
   --hover: #ffffff0c;
-  --accent: #ff914e;
-  color: #fafafa;
-  background: var(--base);
+  --glow: #ffffff19;
+  --danger: #ffa19e;
+  --surface: linear-gradient(160deg, #191919, #0f0f0f);
+  --inset: linear-gradient(165deg, #242424, #181818);
+  --primary: linear-gradient(white, #e2e2e2);
+  --shadow: 0 6px 24px #0003, inset 0 1px #ffffff06;
+  color: var(--ink);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
 }
 :root.light {
   color-scheme: light;
-  --base: #f6f6f7;
-  --panel: #fff;
-  --line: #15151a24;
-  --muted: #575761;
+  --canvas: #efefef;
+  --field: #f4f4f4;
+  --panel: white;
+  --ink: #161616;
+  --muted: #5c5c5c;
+  --edge: #cdcdcd;
+  --line: #dedede;
   --hover: #00000009;
-  --accent: #b84009;
-  color: #18181a;
+  --glow: #00000009;
+  --danger: #a32121;
+  --surface: linear-gradient(160deg, #fff, #fafafa);
+  --inset: linear-gradient(#fbfbfb, #ededed);
+  --primary: linear-gradient(#303030, #101010);
+  --shadow: 0 4px 14px #00000006, inset 0 1px white;
 }
+
 @layer base {
   button,
   a,
   summary {
     cursor: pointer;
   }
-  :focus-visible {
-    outline: 2px solid var(--accent);
+  :focus-visible:not(.field input, .field textarea) {
+    outline: 2px solid var(--ink);
     outline-offset: 3px;
   }
-  svg:not(#landscape) {
+  svg {
     width: 18px;
     height: 18px;
     flex-shrink: 0;
@@ -55,9 +74,28 @@
   textarea {
     min-width: 0;
     width: 100%;
+    color: var(--ink);
+    caret-color: var(--ink);
+    background: transparent;
+    outline: none;
+  }
+  input:disabled,
+  textarea:disabled {
+    opacity: 0.8;
+    -webkit-text-fill-color: var(--ink);
+  }
+  input:autofill,
+  textarea:autofill {
+    -webkit-text-fill-color: var(--ink);
+    box-shadow: inset 0 0 0 1000px var(--field);
   }
   ::placeholder {
     color: var(--muted);
+    opacity: 1;
+  }
+  ::selection {
+    background: var(--ink);
+    color: var(--canvas);
   }
   dialog {
     margin: auto;
@@ -66,7 +104,7 @@
     border-radius: 18px;
     padding: 20px;
     width: min(94vw, 850px);
-    border: 1px solid var(--line);
+    border: 1px solid var(--edge);
   }
   dialog::backdrop {
     background: #000a;
@@ -78,38 +116,111 @@
 }
 @layer components {
   .cn-button {
-    @apply gap-2 text-sm font-semibold rounded-xl focus-visible:ring-2 focus-visible:ring-accent;
+    @apply gap-2 text-sm font-medium rounded-xl focus-visible:ring-2 focus-visible:ring-accent;
   }
   .cn-button-size-default {
     @apply px-4 h-10;
   }
   .cn-button-size-lg {
-    @apply px-6 h-13 text-base;
+    @apply px-5 h-12 text-[15px] font-semibold;
   }
   .cn-button-size-sm {
-    @apply px-3 h-9 text-xs;
+    @apply px-3 h-9 text-[13px];
   }
   .cn-button-size-icon {
     @apply size-10;
   }
   .cn-button-variant-default {
-    @apply bg-orange-400 hover:bg-orange-300 text-stone-950;
+    background: var(--primary);
+    color: var(--canvas);
+    box-shadow: 0 2px 12px var(--glow);
   }
-  .cn-button-variant-ghost,
-  .cn-button-variant-outline {
-    @apply text-muted hover:bg-hover hover:text-inherit;
+  .cn-button-variant-default:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 20px var(--glow);
   }
-  .cn-button-variant-outline {
-    @apply border border-line;
+  .cn-button-variant-ghost {
+    @apply text-muted hover:bg-hover hover:text-accent;
+  }
+  .cn-button-variant-outline,
+  .cn-button-variant-secondary {
+    border: 1px solid var(--edge);
+    background: var(--inset);
+    color: var(--ink);
+    box-shadow:
+      inset 0 1px #ffffff09,
+      0 1px 3px #0001;
+  }
+  .cn-button-variant-outline:hover {
+    border-color: var(--muted);
   }
   .cn-button-variant-secondary {
-    @apply bg-accent/15 text-accent;
+    box-shadow: inset 0 -2px var(--ink);
   }
   .panel {
-    @apply rounded-2xl bg-panel border border-line p-4 sm:p-6;
+    @apply rounded-2xl p-4 sm:p-6 min-w-0;
+    border: 1px solid transparent;
+    background:
+      var(--surface) padding-box,
+      linear-gradient(var(--edge), var(--line)) border-box;
+    box-shadow: var(--shadow);
   }
   .field {
-    @apply border border-line rounded-xl bg-base flex gap-3 items-center px-3 focus-within:border-accent;
+    @apply rounded-xl flex gap-3 items-center px-3;
+    border: 1px solid var(--edge);
+    background: var(--field);
+    box-shadow: inset 0 2px 4px #0001;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .field:focus-within {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+  .tile {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: linear-gradient(150deg, #535353, #202020);
+    box-shadow:
+      inset 0 1px #fff4,
+      0 4px 10px #0002;
+    color: #fafafa;
+  }
+  .empty {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+    border: 1px dashed var(--edge);
+    border-radius: 16px;
+    padding: 48px 16px;
+    background:
+      radial-gradient(ellipse 52% 85% at top, var(--glow), transparent 85%),
+      var(--field);
+  }
+  .empty .tile {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    margin-bottom: 8px;
+  }
+  .empty svg {
+    width: 23px;
+    height: 23px;
+  }
+  .empty h3 {
+    font-size: 17px;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+  }
+  .empty p {
+    font-size: 14px;
+    color: var(--muted);
   }
 }
 @media (prefers-reduced-motion: reduce) {

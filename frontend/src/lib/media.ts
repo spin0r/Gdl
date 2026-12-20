@@ -1,3 +1,4 @@
+export const historyLimit = 20;
 export type Media = {
   url: string;
   filename: string;

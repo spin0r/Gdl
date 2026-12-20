@@ -46,7 +46,7 @@ Open [localhost:10000](http://localhost:10000). The server defaults to `HOST=0.0
 
 Exports contain links to the original media. **Telegra.ph** publishes the filtered links to a public page. Use it only for links you intend to share.
 
-**History** stores up to 20 extractions in the current browser. Reopening an entry shows the saved results without contacting the source again. If a direct link expires, run the extraction again. Use **History → Clear** to remove saved entries.
+**History** stores up to 20 extractions in the current browser. Press **Ctrl+K** (or **⌘K** on Mac) to search history by URL or filename. Reopening an entry shows the saved results without contacting the source again. If a direct link expires, run the extraction again. Use **History → Clear** to remove saved entries.
 
 ## Frontend development
 

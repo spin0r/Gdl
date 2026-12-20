@@ -2,40 +2,58 @@
   import { tick } from "svelte";
   import { fly, fade } from "svelte/transition";
   import {
-    GalleryVerticalEnd,
     History,
-    Moon,
-    Sun,
     Link2,
     Layers,
     ClipboardPaste,
     X,
-    Zap,
+    ArrowRight,
     LoaderCircle,
-    FolderOpen,
     ChevronRight,
     Trash2,
     Image,
     AlertCircle,
+    SearchX,
   } from "@lucide/svelte";
   import Button from "$lib/Button.svelte";
   import {
+    historyLimit,
     readHistory,
     post,
     duration,
     type Entry,
     type Media,
   } from "$lib/media";
-  import Hero from "./Hero.svelte";
+  import Workspace from "./Workspace.svelte";
   import Results from "./Results.svelte";
   let light = $state(document.documentElement.classList.contains("light"));
   let entries = $state(readHistory());
-  let drawer: HTMLDialogElement;
-  let results: HTMLElement;
+  let page = $state<"single" | "batch" | "history">("single");
+  let query = $state("");
+  const multiple = $derived(page === "batch");
+  const filtered = $derived(
+    entries.filter((entry) => {
+      const term = query.trim().toLowerCase();
+      return (
+        !term ||
+        entry.sourceUrl.toLowerCase().includes(term) ||
+        entry.urls?.some((url) => url.toLowerCase().includes(term)) ||
+        entry.items.some((item) => item.filename.toLowerCase().includes(term))
+      );
+    }),
+  );
+  function navigate(next: typeof page) {
+    if (next !== page) {
+      error = "";
+      query = "";
+      page = next;
+    }
+    window.scrollTo(0, 0);
+  }
+  let results = $state<HTMLElement>();
   let current = $state<Entry>();
   let single = $state(""),
-    batch = $state(""),
-    multiple = $state(false);
+    batch = $state("");
   let loading = $state(false),
     error = $state(""),
     toast = $state(""),
@@ -74,12 +92,15 @@
   async function show(entry: Entry) {
     current = entry;
     await tick();
-    results.scrollIntoView({ behavior: duration ? "smooth" : "instant" });
+    results?.scrollIntoView({ behavior: duration ? "smooth" : "instant" });
+  }
+  function isBatch(entry: Entry) {
+    // Earlier versions stored just the batch label.
+    return !!entry.urls || /^\d+ Batch URLs$/.test(entry.sourceUrl);
   }
   function restore(entry: Entry) {
-    drawer.close();
     error = "";
-    multiple = !!entry.urls || /^\d+ Batch URLs$/.test(entry.sourceUrl);
+    navigate(isBatch(entry) ? "batch" : "single");
     if (multiple) batch = entry.urls?.join("\n") ?? "";
     else single = entry.sourceUrl;
     show(entry);
@@ -88,7 +109,7 @@
     if (loading) return;
     if (sample) {
       single = sample;
-      multiple = false;
+      navigate("single");
     }
     const urls = multiple
       ? batch
@@ -132,7 +153,7 @@
               ? JSON.stringify(e.urls) !== JSON.stringify(urls)
               : e.sourceUrl !== sourceUrl,
           ),
-        ].slice(0, 20),
+        ].slice(0, historyLimit),
       );
       error = data.errors?.join("\n") || "";
       await show(entry);
@@ -143,222 +164,222 @@
       loading = false;
     }
   }
+
+  const showCurrent = $derived(current && isBatch(current) === multiple);
 </script>
 
-<main
-  class="mx-auto max-w-[1040px] px-3 sm:px-5 pb-20 grid grid-cols-1 gap-4 sm:gap-6"
+<Workspace
+  {page}
+  {navigate}
+  count={entries.length}
+  {loading}
+  {light}
+  {toggleTheme}
+  bind:query
 >
-  <header
-    class="flex items-center justify-between border-b border-line py-4 sm:py-6"
-  >
-    <h1
-      class="flex items-center gap-2 font-bold text-lg sm:text-xl tracking-tight"
+  <div class="page-title">
+    <div>
+      <h1>
+        {page === "history"
+          ? "Extraction history"
+          : multiple
+            ? "Batch extraction"
+            : "Media extractor"}
+      </h1>
+      <p>
+        {page === "history"
+          ? "Reopen results saved in this browser."
+          : multiple
+            ? "Extract media from multiple posts and galleries at once."
+            : "Get direct links to images, videos, and audio from a post or gallery."}
+      </p>
+    </div>
+    {#if page === "history" && entries.length}
+      <Button
+        variant="outline"
+        onclick={() => {
+          store([]);
+          query = "";
+        }}
+      >
+        <Trash2 />Clear
+      </Button>
+    {/if}
+  </div>
+  {#if page === "history"}
+    {@render historyRows(filtered)}
+  {:else}
+    <form
+      class="panel grid grid-cols-1 gap-3"
+      onsubmit={(e) => {
+        e.preventDefault();
+        extract();
+      }}
     >
-      <GalleryVerticalEnd class="text-accent size-6" />Gallery-DL
-    </h1>
-    <div class="flex gap-1 items-center">
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={loading}
-        onclick={() => drawer.showModal()}
-      >
-        <History />History {#if entries.length}<span class="text-accent">
-            {entries.length}
-          </span>{/if}
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        title="Toggle theme"
-        onclick={toggleTheme}
-      >
-        {#if light}<Moon />{:else}<Sun />{/if}
-      </Button>
-    </div>
-  </header>
-  <Hero />
-  <form
-    class="panel grid gap-4"
-    onsubmit={(e) => {
-      e.preventDefault();
-      extract();
-    }}
-  >
-    <div class="flex gap-1">
-      <Button
-        disabled={loading}
-        variant={multiple ? "ghost" : "secondary"}
-        aria-pressed={!multiple}
-        onclick={() => (multiple = false)}
-      >
-        <Link2 />Single URL
-      </Button>
-      <Button
-        disabled={loading}
-        variant={multiple ? "secondary" : "ghost"}
-        aria-pressed={multiple}
-        onclick={() => (multiple = true)}
-      >
-        <Layers />Batch URLs
-      </Button>
-    </div>
-    <div class="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
-      <div class="field min-h-13 min-w-0 gap-1 sm:gap-3">
-        {#if multiple}
-          <textarea
-            rows="4"
-            class="py-3 outline-none"
-            aria-label="Source URLs"
-            required
-            placeholder="One URL per line"
-            bind:value={batch}
-            disabled={loading}></textarea>
-        {:else}
-          <Link2 class="text-muted" />
-          <input
-            class="outline-none text-sm sm:text-base"
-            aria-label="Source URL"
-            type="url"
-            placeholder="Paste a post or gallery URL"
-            bind:value={single}
-            required
-            disabled={loading}
-          />
-        {/if}
-        {#if !multiple && single}
-          <Button
-            title="Clear input"
-            variant="ghost"
-            size="icon"
-            onclick={() => (single = "")}
-            disabled={loading}
-          >
-            <X />
-          </Button>
-        {:else}
-          <Button
-            title="Paste"
-            variant="ghost"
-            size="sm"
-            class="bg-hover"
-            onclick={paste}
-            disabled={loading}
-          >
-            <ClipboardPaste /><span class="hidden sm:inline">Paste</span>
-          </Button>
-        {/if}
-      </div>
-      <Button size="lg" type="submit" disabled={loading}>
-        {#if loading}<LoaderCircle class="motion-safe:animate-spin" />Extracting {elapsed}s{:else}<Zap
-          />Extract links{/if}
-      </Button>
-    </div>
-    <div
-      class="flex gap-2 items-center justify-center sm:justify-start text-xs text-muted"
-    >
-      <span class="hidden sm:inline">Try an example</span>
-      <Button
-        variant="outline"
-        size="sm"
-        class="rounded-full h-8"
-        disabled={loading}
-        onclick={() => extract("https://danbooru.donmai.us/posts/1")}
-      >
-        <Image />Single post
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        class="rounded-full h-8"
-        disabled={loading}
-        onclick={() =>
-          extract("https://danbooru.donmai.us/posts?tags=rating%3Ageneral")}
-      >
-        <Layers />Tag gallery
-      </Button>
-    </div>
-  </form>
-  <div
-    bind:this={results}
-    class={["scroll-mt-4 gap-4 min-w-0", error || current ? "grid" : "hidden"]}
-  >
-    {#if error}
-      <div
-        role="alert"
-        class="panel flex gap-3 items-center text-red-400"
-        transition:fade={{ duration }}
-      >
-        <AlertCircle />
-        <p class="whitespace-pre-line break-all grow">{error}</p>
-        <Button variant="ghost" title="Dismiss" onclick={() => (error = "")}>
-          <X />
+      <label class="font-medium text-sm" for="source">
+        {multiple ? "Source URLs" : "Source URL"}
+      </label>
+      <div class="grid gap-3 sm:grid-cols-[1fr_auto] items-start">
+        <div class="field min-h-12 min-w-0 gap-2">
+          {#if multiple}
+            <textarea
+              id="source"
+              rows="4"
+              class="py-3"
+              aria-label="Source URLs"
+              required
+              placeholder="One URL per line"
+              bind:value={batch}
+              disabled={loading}></textarea>
+          {:else}
+            <Link2 class="text-muted" />
+            <input
+              id="source"
+              class="h-11 text-base sm:text-[15px]"
+              aria-label="Source URL"
+              type="url"
+              placeholder="Paste a post or gallery URL"
+              bind:value={single}
+              required
+              disabled={loading}
+            />
+          {/if}
+          {#if !multiple && single}
+            <Button
+              title="Clear input"
+              variant="ghost"
+              size="icon"
+              onclick={() => (single = "")}
+              disabled={loading}
+            >
+              <X />
+            </Button>
+          {:else}
+            <Button
+              title="Paste"
+              variant="ghost"
+              size="sm"
+              class="bg-hover"
+              onclick={paste}
+              disabled={loading}
+            >
+              <ClipboardPaste /><span class="hidden sm:inline">Paste</span>
+            </Button>
+          {/if}
+        </div>
+        <Button size="lg" type="submit" disabled={loading}>
+          {#if loading}<LoaderCircle
+              class="motion-safe:animate-spin"
+            />Extracting {elapsed}s{:else}Extract links<ArrowRight />{/if}
         </Button>
       </div>
-    {/if}
-    {#if current}
-      {#key current.id}<Results entry={current} {notify} />{/key}
-    {/if}
-  </div>
-  <section class="mt-2">
-    <h2 class="flex items-center gap-2 font-semibold mb-4">
-      <History class="text-muted" />Recent extractions
-    </h2>
-    {@render historyRows(entries.slice(0, 3))}
-  </section>
-</main>
+      {#if !multiple}<div
+          class="flex flex-wrap gap-2 items-center text-sm text-muted mt-1"
+        >
+          <span class="hidden sm:inline mr-1">Try an example</span>
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-8 rounded-lg"
+            disabled={loading}
+            onclick={() => extract("https://danbooru.donmai.us/posts/1")}
+          >
+            <Image />Single post
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            class="h-8 rounded-lg"
+            disabled={loading}
+            onclick={() =>
+              extract("https://danbooru.donmai.us/posts?tags=rating%3Ageneral")}
+          >
+            <Layers />Tag gallery
+          </Button>
+        </div>
+      {:else}<p class="text-sm text-muted">Enter one URL per line.</p>{/if}
+    </form>
+    <div
+      bind:this={results}
+      class={[
+        "scroll-mt-20 gap-4 min-w-0",
+        error || showCurrent ? "grid" : "hidden",
+      ]}
+    >
+      {#if error}
+        <div
+          role="alert"
+          class="panel flex gap-3 items-center text-danger"
+          transition:fade={{ duration }}
+        >
+          <AlertCircle />
+          <p class="whitespace-pre-line break-all grow">{error}</p>
+          <Button variant="ghost" title="Dismiss" onclick={() => (error = "")}>
+            <X />
+          </Button>
+        </div>
+      {/if}
+      {#if current && showCurrent}
+        {#key current.id}<Results entry={current} {notify} />{/key}
+      {/if}
+    </div>
+
+    <section>
+      <div class="flex items-center justify-between mb-3 gap-2">
+        <h2 class="font-medium tracking-tight text-lg">Recent extractions</h2>
+        <Button
+          class="px-1"
+          disabled={loading}
+          variant="ghost"
+          size="sm"
+          onclick={() => navigate("history")}
+        >
+          View all<ArrowRight />
+        </Button>
+      </div>
+      {@render historyRows(entries.slice(0, 3))}
+    </section>
+  {/if}
+</Workspace>
 
 {#snippet historyRows(rows: Entry[])}
-  <div
-    class="rounded-2xl border border-line overflow-hidden divide-y divide-line"
-  >
-    {#each rows as entry}
-      <button
-        disabled={loading}
-        class="flex w-full items-center gap-3 p-4 text-muted hover:bg-hover text-sm text-left"
-        onclick={() => restore(entry)}
-      >
-        <Link2 /><strong class="truncate flex-1">{entry.sourceUrl}</strong><time
-          class="hidden sm:block"
+  {#if rows.length}
+    <div class="panel divide-y divide-line overflow-hidden p-0 sm:p-0">
+      {#each rows as entry}
+        <button
+          disabled={loading}
+          class="flex w-full items-center gap-3 p-4 hover:bg-hover text-sm text-left"
+          onclick={() => restore(entry)}
         >
-          {entry.date}
-          {entry.timestamp}
-        </time>{entry.items.length} links<ChevronRight />
-      </button>
-    {:else}
-      <div
-        class="grid justify-items-center gap-2 py-8 text-center text-muted text-sm px-4"
-      >
-        <FolderOpen class="size-8" /><strong class="text-base">
-          No extractions yet
-        </strong>
-        Links you extract will appear here on this device.
-      </div>
-    {/each}
-  </div>
+          <span class="tile">
+            {#if isBatch(entry)}<Layers />{:else}<Link2 />{/if}
+          </span>
+          <span class="truncate flex-1 font-medium">{entry.sourceUrl}</span>
+          <time class="hidden sm:block text-muted">
+            {entry.date}
+            {entry.timestamp}
+          </time>
+          <span class="text-muted">
+            {entry.items.length}
+            {entry.items.length === 1 ? "link" : "links"}
+          </span><ChevronRight />
+        </button>
+      {/each}
+    </div>
+  {:else}
+    <div class="empty">
+      {#if query.trim()}
+        <span class="tile"><SearchX /></span>
+        <h3>No matches</h3>
+        <p>Try a different URL or filename.</p>
+      {:else}
+        <span class="tile"><History /></span>
+        <h3>No extractions yet</h3>
+        <p>Your recent extractions will appear here.</p>
+      {/if}
+    </div>
+  {/if}
 {/snippet}
-<dialog bind:this={drawer} aria-label="Extraction history">
-  <div class="flex gap-2 items-center mb-4">
-    <h2 class="grow font-semibold">History</h2>
-    <Button
-      size="sm"
-      variant="ghost"
-      disabled={!entries.length}
-      onclick={() => store([])}
-    >
-      <Trash2 />Clear
-    </Button>
-    <Button
-      size="icon"
-      variant="outline"
-      title="Close history"
-      onclick={() => drawer.close()}
-    >
-      <X />
-    </Button>
-  </div>
-  {@render historyRows(entries)}
-</dialog>
 {#if toast}<div
     role="status"
     transition:fly={{ y: 12, duration }}

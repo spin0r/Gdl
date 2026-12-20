@@ -197,7 +197,7 @@
   >
     {#each visible as item, i (item.index)}
       <article
-        class="border border-line rounded-xl bg-base overflow-hidden min-w-0"
+        class="border border-line rounded-xl bg-canvas overflow-hidden min-w-0"
       >
         {#if grid}
           <div class="relative aspect-video bg-hover grid place-items-center">
