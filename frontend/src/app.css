@@ -1,0 +1,120 @@
+@import "tailwindcss" source(".");
+@import "./hero.css";
+@font-face {
+  font-family: Mona;
+  src: url("./mona-sans.woff2") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}
+@theme inline {
+  --font-sans: Mona, system-ui, sans-serif;
+  --color-base: var(--base);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-hover: var(--hover);
+}
+:root {
+  color-scheme: dark;
+  --base: #101012;
+  --panel: #19191c;
+  --line: #ffffff1c;
+  --muted: #acacb6;
+  --hover: #ffffff0c;
+  --accent: #ff914e;
+  color: #fafafa;
+  background: var(--base);
+}
+:root.light {
+  color-scheme: light;
+  --base: #f6f6f7;
+  --panel: #fff;
+  --line: #15151a24;
+  --muted: #575761;
+  --hover: #00000009;
+  --accent: #b84009;
+  color: #18181a;
+}
+@layer base {
+  button,
+  a,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  svg:not(#landscape) {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  input,
+  textarea {
+    min-width: 0;
+    width: 100%;
+  }
+  ::placeholder {
+    color: var(--muted);
+  }
+  dialog {
+    margin: auto;
+    background: var(--panel);
+    color: inherit;
+    border-radius: 18px;
+    padding: 20px;
+    width: min(94vw, 850px);
+    border: 1px solid var(--line);
+  }
+  dialog::backdrop {
+    background: #000a;
+    backdrop-filter: blur(5px);
+  }
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+@layer components {
+  .cn-button {
+    @apply gap-2 text-sm font-semibold rounded-xl focus-visible:ring-2 focus-visible:ring-accent;
+  }
+  .cn-button-size-default {
+    @apply px-4 h-10;
+  }
+  .cn-button-size-lg {
+    @apply px-6 h-13 text-base;
+  }
+  .cn-button-size-sm {
+    @apply px-3 h-9 text-xs;
+  }
+  .cn-button-size-icon {
+    @apply size-10;
+  }
+  .cn-button-variant-default {
+    @apply bg-orange-400 hover:bg-orange-300 text-stone-950;
+  }
+  .cn-button-variant-ghost,
+  .cn-button-variant-outline {
+    @apply text-muted hover:bg-hover hover:text-inherit;
+  }
+  .cn-button-variant-outline {
+    @apply border border-line;
+  }
+  .cn-button-variant-secondary {
+    @apply bg-accent/15 text-accent;
+  }
+  .panel {
+    @apply rounded-2xl bg-panel border border-line p-4 sm:p-6;
+  }
+  .field {
+    @apply border border-line rounded-xl bg-base flex gap-3 items-center px-3 focus-within:border-accent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

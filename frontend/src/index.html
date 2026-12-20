@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <script>
+      try {
+        document.documentElement.classList.toggle(
+          "light",
+          localStorage.getItem("gallerydl_theme") === "light",
+        );
+      } catch {}
+    </script>
+    <title>Gallery-DL · Media extractor</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

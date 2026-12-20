@@ -1,85 +1,71 @@
-# 🌐 Gallery-DL Web Extractor & Telegram Bot
+# Gallery-DL Web Extractor
 
-A high-performance media extraction suite with a **modern Web Frontend UI** and an optional **Telegram Bot**, powered by `gallery-dl`. Paste links from any supported platform (Twitter/X, Instagram, Reddit, Pinterest, Imgur, Pixiv, Danbooru, etc.), and extract all direct high-resolution image & video URLs with live previews, search/filtering, and instant export tools.
+Paste a post or gallery URL to get direct links to images, videos, and audio. Preview the results in your browser, filter them, then copy or export the links you want.
 
----
+![Gallery-DL in dark mode with single and batch URL inputs, a clipboard button, and example links](docs/gallery-dl.png)
 
-## ✨ Features
+## Quick start
 
-### 🌐 Web Frontend Interface
-- 🎯 **Visual Media Grid & Compact List Views**: Instant visual preview for images, video playback, and direct audio files.
-- 📋 **Batch Link Mode & Clipboard Paste**: Paste single links or bulk multiple URLs at once.
-- ⚡ **Realtime Search & Media Type Filtering**: Filter results on the fly by type (`Images`, `Videos`, `Audio`) or search by filename / URL query.
-- 💾 **Export Options**: 
-  - One-click **Copy All** to clipboard.
-  - Export as `.txt` (plain URL list), `.json` (full structured metadata), or `.m3u` (media playlist).
-- 🌐 **Telegra.ph 1-Click Publishing**: Instantly generate a clean Telegra.ph web page from the extracted media links.
-- 🕘 **Local Extraction History**: Access recently extracted links without re-fetching.
-- 🎨 **Modern Dark & Light Mode**: Fluid, responsive design with glassmorphism touches and clean typography.
+The repository includes a built frontend. You can run the web app with Docker Compose or Python. Neither option requires Node.js or a bot token.
 
-### 🤖 Telegram Bot
-- Send or forward any supported link to the bot.
-- Automatically extracts links and publishes them to a Telegra.ph page or direct chunked messages.
-- User access control support (`ALLOWED_USERS`).
+### Docker Compose
 
----
+From the repository root, run the web service and open [localhost:8000](http://localhost:8000).
 
-## 🚀 Running the Web Frontend
-
-### Option 1: Local Python (Fastest)
-
-1. Activate your virtual environment and install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Start the web server:
-   ```bash
-   python server.py
-   ```
-3. Open your browser at [**http://localhost:8000**](http://localhost:8000).
-
----
-
-### Option 2: Deploy to Render (1-Click)
-
-1. Push your repository to **GitHub** / **GitLab**.
-2. Log into [Render Dashboard](https://dashboard.render.com/) and click **New +** -> **Web Service** (or use **Blueprints** with [`render.yaml`](file:///home/ranit/RH/gallery-dl-bot/render.yaml)).
-3. Select your repository. Render will automatically detect the [`Dockerfile`](file:///home/ranit/RH/gallery-dl-bot/Dockerfile).
-4. Set **Runtime** to `Docker` and click **Create Web Service**.
-5. Render will build and deploy the application with dynamic port routing and health check at `/api/health`.
-
----
-
-### Option 3: Local Docker & Docker Compose
-
-```bash
-docker-compose up -d --build
+```sh
+docker compose up --build -d gallery-dl-web
 ```
-Access the web frontend at `http://localhost:8000`.
 
----
+Run `docker compose down` to stop it.
 
-## 🤖 Running the Telegram Bot
+### Python
 
-1. Set your `BOT_TOKEN` in `.env`:
-   ```bash
-   BOT_TOKEN=your_telegram_bot_token_here
-   ```
-2. Start the bot:
-   ```bash
-   python bot.py
-   ```
+Use Python 3.11 to match the [Docker image](Dockerfile). From the repository root on Linux or macOS, run the following commands.
 
----
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python server.py
+```
 
-## 📄 Project Structure
+Open [localhost:10000](http://localhost:10000). The server defaults to `HOST=0.0.0.0` and `PORT=10000`. To limit access to your own machine, start it with `HOST=127.0.0.1 python server.py`.
 
-- [`server.py`](file:///home/ranit/RH/gallery-dl-bot/server.py) - FastAPI web server & REST API (`/api/extract`, `/api/telegraph`).
-- [`extractor.py`](file:///home/ranit/RH/gallery-dl-bot/extractor.py) - Core `gallery-dl` extraction & Telegra.ph publishing module.
-- [`frontend/`](file:///home/ranit/RH/gallery-dl-bot/frontend/)
-  - [`index.html`](file:///home/ranit/RH/gallery-dl-bot/frontend/index.html) - Single-page web application UI.
-  - [`style.css`](file:///home/ranit/RH/gallery-dl-bot/frontend/style.css) - Responsive styling & theme design system.
-  - [`app.js`](file:///home/ranit/RH/gallery-dl-bot/frontend/app.js) - Interactive client logic, filters, and media viewer.
-- [`bot.py`](file:///home/ranit/RH/gallery-dl-bot/bot.py) - Telegram bot application.
-- [`requirements.txt`](file:///home/ranit/RH/gallery-dl-bot/requirements.txt) - Python dependencies (`fastapi`, `uvicorn`, `gallery-dl`, `httpx`, `python-telegram-bot`).
-- [`Dockerfile`](file:///home/ranit/RH/gallery-dl-bot/Dockerfile) - Multi-service container specification.
+## Extract and export links
+
+1. Choose **Single URL** for one post or **Batch URLs** for several. Enter one URL per line in batch mode.
+2. Select **Extract links**. To try the app without a URL, select **Single post** or **Tag gallery** to run an example.
+3. Switch between grid and list views. Filter by media type or search by filename or URL.
+4. Use **Copy all** or **Export** to save the links that match the current filters.
+
+| Export | Contents |
+| --- | --- |
+| TXT | One direct URL per line |
+| JSON | Media records with filenames, types, URLs, and available metadata |
+| M3U | A playlist with filenames and media URLs |
+
+Exports contain links to the original media. **Telegra.ph** publishes the filtered links to a public page. Use it only for links you intend to share.
+
+**History** stores up to 20 extractions in the current browser. Reopening an entry shows the saved results without contacting the source again. If a direct link expires, run the extraction again. Use **History → Clear** to remove saved entries.
+
+## Frontend development
+
+The interface uses Svelte 5, TypeScript, Vite, Tailwind CSS v4, a button adapted from shadcn-svelte, and Lucide icons. FastAPI serves the built interface and handles extraction through [`extractor.py`](extractor.py).
+
+Start the [Python server](#python) on port 10000. In a second terminal, use Node.js 22.12+ and npm from the repository root.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL Vite prints. The [Vite configuration](frontend/vite.config.ts) forwards `/api` requests to `http://127.0.0.1:10000`.
+
+Edit [`frontend/src/`](frontend/src/). From `frontend/`, run `npm run check` for Svelte and TypeScript diagnostics or `npm run build` to check and build the production app.
+
+**Before deploying frontend changes**, include both [`frontend/index.html`](frontend/index.html) and [`frontend/dist/`](frontend/dist/) from the same build. FastAPI serves these files directly, and the Docker image copies them without running npm.
+
+## Deploy to Render
+
+Use [`render.yaml`](render.yaml) as a Render Blueprint. It defines a Docker web service on port 10000 with a health check at `/api/health`. After deployment, open the service URL to verify that the interface loads.
