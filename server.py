@@ -9,6 +9,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import extractor
+import imx
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 # Configure logging
 logging.basicConfig(
@@ -40,6 +47,20 @@ class TelegraphRequest(BaseModel):
     title: str = "Extracted Links"
     urls: List[str]
     source_url: str = ""
+
+class ImxUploadRequest(BaseModel):
+    urls: List[str]
+    api_key: Optional[str] = None
+    thumbnail_size: int = 2
+    thumbnail_format: int = 1
+    strip_exif: bool = False
+    create_gallery: bool = False
+    gallery_name: Optional[str] = None
+    gallery_id: Optional[str] = None
+
+class ImxConvertRequest(BaseModel):
+    url: Optional[str] = None
+    urls: Optional[List[str]] = None
 
 @app.get("/api/health")
 async def health():
@@ -114,6 +135,80 @@ async def create_telegraph_page(req: TelegraphRequest):
     except Exception as e:
         logger.error(f"Telegraph error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/imx/config")
+async def imx_config():
+    """Return whether IMX_API_KEY is configured on the server."""
+    return {
+        "has_server_key": bool(os.getenv("IMX_API_KEY", "").strip()),
+    }
+
+
+@app.post("/api/imx/upload")
+async def upload_to_imx(req: ImxUploadRequest):
+    """Download images from URLs, upload them to IMX.to, and return direct links."""
+    if not req.urls:
+        raise HTTPException(status_code=400, detail="No URLs provided to upload.")
+
+    try:
+        result = await imx.upload_urls_to_imx(
+            urls=req.urls,
+            api_key=req.api_key,
+            thumbnail_size=req.thumbnail_size,
+            thumbnail_format=req.thumbnail_format,
+            strip_exif=req.strip_exif,
+            create_gallery=req.create_gallery,
+            gallery_name=req.gallery_name,
+            gallery_id=req.gallery_id,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"IMX upload error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+    if not result["items"] and result["errors"]:
+        raise HTTPException(status_code=422, detail="\n".join(result["errors"]))
+
+    return {
+        "success": True,
+        "count": len(result["items"]),
+        "items": result["items"],
+        "direct_urls": result["direct_urls"],
+        "gallery_id": result["gallery_id"],
+        "gallery_name": result["gallery_name"],
+        "gallery_url": result["gallery_url"],
+        "errors": result["errors"] or None,
+    }
+
+
+@app.post("/api/imx/convert")
+async def convert_imx_links(req: ImxConvertRequest):
+    """Convert IMX.to viewer, thumbnail, or gallery URLs into direct image links."""
+    urls_to_convert: List[str] = []
+    if req.url and req.url.strip():
+        urls_to_convert.append(req.url.strip())
+    if req.urls:
+        for u in req.urls:
+            u_clean = u.strip()
+            if u_clean and u_clean not in urls_to_convert:
+                urls_to_convert.append(u_clean)
+
+    if not urls_to_convert:
+        raise HTTPException(status_code=400, detail="Please provide at least one IMX.to URL.")
+
+    result = await imx.convert_imx_links(urls_to_convert)
+    if not result["items"] and result["errors"]:
+        raise HTTPException(status_code=422, detail="\n".join(result["errors"]))
+
+    return {
+        "success": True,
+        "count": len(result["items"]),
+        "items": result["items"],
+        "direct_urls": result["direct_urls"],
+        "errors": result["errors"] or None,
+    }
 
 @app.get("/api/proxy")
 async def proxy_image(url: str):

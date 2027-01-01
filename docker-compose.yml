@@ -10,13 +10,3 @@ services:
     environment:
       - PORT=8000
       - HOST=0.0.0.0
-
-  # Optional Telegram bot service (uncomment if you want to run both)
-  # gallery-dl-bot:
-  #   build: .
-  #   container_name: gallery-dl-bot
-  #   command: ["python", "bot.py"]
-  #   restart: always
-  #   environment:
-  #     - BOT_TOKEN=${BOT_TOKEN}
-  #     - ALLOWED_USERS=${ALLOWED_USERS}

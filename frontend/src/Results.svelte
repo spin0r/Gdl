@@ -15,6 +15,8 @@
     X,
     ChevronLeft,
     ChevronRight,
+    Upload,
+    LoaderCircle,
   } from "@lucide/svelte";
   import Button from "$lib/Button.svelte";
   import { duration, download, post, type Entry, type Media } from "$lib/media";
@@ -46,6 +48,59 @@
   let selected = $derived(visible[active]);
   let publishing = $state(false),
     published = $state("");
+  let imxOpen = $state(false),
+    imxUploading = $state(false),
+    imxKey = $state(localStorage.getItem("gallerydl_imx_key") || ""),
+    imxServerKey = $state(false),
+    imxCreateGallery = $state(true),
+    imxGalleryName = $state(""),
+    imxThumbSize = $state(2),
+    imxStripExif = $state(false),
+    imxDirectUrls = $state<string[]>([]),
+    imxGalleryUrl = $state(""),
+    imxError = $state("");
+
+  fetch("/api/imx/config")
+    .then((r) => r.json())
+    .then((d) => {
+      imxServerKey = !!d?.has_server_key;
+    })
+    .catch(() => {});
+
+  async function uploadToImx() {
+    if (!urls.length || imxUploading) return;
+    if (imxKey.trim()) {
+      try {
+        localStorage.setItem("gallerydl_imx_key", imxKey.trim());
+      } catch {}
+    }
+    imxUploading = true;
+    imxError = "";
+    imxDirectUrls = [];
+    imxGalleryUrl = "";
+    try {
+      const data = await post<{
+        direct_urls: string[];
+        gallery_url?: string;
+        errors?: string[];
+      }>("imx/upload", {
+        urls,
+        api_key: imxKey.trim() || undefined,
+        thumbnail_size: imxThumbSize,
+        strip_exif: imxStripExif,
+        create_gallery: imxCreateGallery,
+        gallery_name: imxGalleryName.trim() || undefined,
+      });
+      imxDirectUrls = data.direct_urls;
+      imxGalleryUrl = data.gallery_url || "";
+      if (data.errors?.length) imxError = data.errors.join("\n");
+      notify(`Uploaded ${data.direct_urls.length} image(s) to IMX.to`);
+    } catch (e) {
+      imxError = e instanceof Error ? e.message : "IMX.to upload failed.";
+    } finally {
+      imxUploading = false;
+    }
+  }
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -121,10 +176,152 @@
     >
       <Globe />{publishing ? "Publishing…" : "Telegra.ph"}
     </Button>
+    <Button
+      size="sm"
+      variant={imxOpen ? "secondary" : "outline"}
+      disabled={!urls.length}
+      onclick={() => (imxOpen = !imxOpen)}
+    >
+      <Upload />Upload to IMX.to
+    </Button>
     <Button size="sm" variant="ghost" disabled={!urls.length} onclick={openAll}>
       <ExternalLink />Open all
     </Button>
   </div>
+  {#if imxOpen}
+    <div class="grid gap-3 p-4 rounded-xl border border-line bg-canvas">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="grid gap-1 text-xs">
+          <span class="font-medium">
+            IMX API Key {imxServerKey ? "(optional, server key set)" : ""}
+          </span>
+          <input
+            type="password"
+            class="field h-9 px-3 text-sm"
+            placeholder={imxServerKey
+              ? "Using server IMX_API_KEY"
+              : "Paste your X-API-Key"}
+            bind:value={imxKey}
+            disabled={imxUploading}
+          />
+        </label>
+        <label class="grid gap-1 text-xs">
+          <span class="font-medium">Gallery name (optional)</span>
+          <input
+            type="text"
+            class="field h-9 px-3 text-sm"
+            placeholder="Untitled gallery"
+            bind:value={imxGalleryName}
+            disabled={imxUploading || !imxCreateGallery}
+          />
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 text-xs">
+        <label class="flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            bind:checked={imxCreateGallery}
+            disabled={imxUploading}
+          />
+          Create gallery
+        </label>
+        <label class="flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            bind:checked={imxStripExif}
+            disabled={imxUploading}
+          />
+          Strip EXIF
+        </label>
+        <label class="flex items-center gap-1.5">
+          <span>Thumb:</span>
+          <select
+            class="field h-8 px-2 text-xs"
+            bind:value={imxThumbSize}
+            disabled={imxUploading}
+          >
+            <option value={1}>Small (100px)</option>
+            <option value={6}>Normal (150px)</option>
+            <option value={2}>Medium (180px)</option>
+            <option value={3}>Large (250px)</option>
+            <option value={4}>Larger (300px)</option>
+            <option value={5}>Cover (600px)</option>
+          </select>
+        </label>
+        <Button
+          size="sm"
+          class="ml-auto"
+          disabled={imxUploading || !urls.length}
+          onclick={uploadToImx}
+        >
+          {#if imxUploading}
+            <LoaderCircle class="motion-safe:animate-spin" />Uploading…
+          {:else}
+            <Upload />Upload {urls.length} link{urls.length === 1 ? "" : "s"}
+          {/if}
+        </Button>
+      </div>
+      {#if imxError}
+        <p class="text-xs text-danger whitespace-pre-line">{imxError}</p>
+      {/if}
+      {#if imxDirectUrls.length}
+        <div class="grid gap-2 pt-2 border-t border-line">
+          {#if imxGalleryUrl}
+            <div class="field py-1.5">
+              <span class="text-xs text-muted mr-2">Gallery:</span>
+              <a
+                class="truncate flex-1 text-accent underline text-xs"
+                href={imxGalleryUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {imxGalleryUrl}
+              </a>
+              <Button
+                variant="ghost"
+                size="icon"
+                title="Copy gallery link"
+                onclick={() => copy(imxGalleryUrl)}
+              >
+                <Copy />
+              </Button>
+            </div>
+          {/if}
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium">
+              {imxDirectUrls.length} Direct IMX.to link{imxDirectUrls.length === 1
+                ? ""
+                : "s"}
+            </span>
+            <div class="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onclick={() => copy(imxDirectUrls.join("\n"))}
+              >
+                <Copy />Copy direct links
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onclick={() =>
+                  imxDirectUrls.forEach((u) =>
+                    window.open(u, "_blank", "noopener,noreferrer"),
+                  )}
+              >
+                <ExternalLink />Open all
+              </Button>
+            </div>
+          </div>
+          <div class="field">
+            <textarea rows="4" class="py-2 text-xs font-mono" readonly
+              >{imxDirectUrls.join("\n")}</textarea
+            >
+          </div>
+        </div>
+      {/if}
+    </div>
+  {/if}
   {#if published}
     <div class="field py-2">
       <a

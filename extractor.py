@@ -49,6 +49,7 @@ def extract_filename(url: str) -> str:
     return "media_file"
 
 from imagefap import ImageFapExtractor, BASE_PATTERN as IMAGEFAP_PATTERN
+import imx
 import re
 
 RE_IMAGEFAP = re.compile(IMAGEFAP_PATTERN, re.IGNORECASE)
@@ -57,11 +58,28 @@ async def extract_gallery_urls(url: str) -> tuple[list[dict], str]:
     """
     Extracts direct media URLs from the given URL.
     Uses native standalone ImageFap extractor for ImageFap URLs,
+    IMX.to direct-link converter for imx.to/img.yt URLs,
     and falls back to gallery-dl if available for other domains.
     Returns (list_of_media_items, error_message).
     Each media item is a dict: { "url": str, "type": str, "filename": str, "index": int }
     """
     try:
+        # Check if URL is IMX.to / img.yt
+        if imx.is_imx_url(url):
+            res = await imx.convert_imx_links([url])
+            if not res["items"] and res["errors"]:
+                return [], "\n".join(res["errors"])
+            media_items = []
+            for idx, item in enumerate(res["items"], 1):
+                direct_u = item["direct_url"]
+                media_items.append({
+                    "index": idx,
+                    "url": direct_u,
+                    "type": guess_media_type(direct_u),
+                    "filename": extract_filename(direct_u),
+                })
+            return media_items, ""
+
         # Check if URL is ImageFap
         if RE_IMAGEFAP.search(url):
             try:

@@ -11,6 +11,7 @@
     HardDrive,
     Keyboard,
     X,
+    Upload,
   } from "@lucide/svelte";
   import Button from "$lib/Button.svelte";
   import { historyLimit } from "$lib/media";
@@ -26,8 +27,8 @@
     query = $bindable(),
   }: {
     children: Snippet;
-    page: "single" | "batch" | "history";
-    navigate: (page: "single" | "batch" | "history") => void;
+    page: "single" | "batch" | "history" | "imx";
+    navigate: (page: "single" | "batch" | "history" | "imx") => void;
     count: number;
     light: boolean;
     toggleTheme: () => void;
@@ -37,6 +38,7 @@
   const pages = [
     { id: "single", label: "Single URL", icon: Link2 },
     { id: "batch", label: "Batch URLs", icon: Layers },
+    { id: "imx", label: "IMX.to", icon: Upload },
     { id: "history", label: "History", icon: History },
   ] as const;
   let shortcuts: HTMLDialogElement;

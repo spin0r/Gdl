@@ -26,9 +26,10 @@
   } from "$lib/media";
   import Workspace from "./Workspace.svelte";
   import Results from "./Results.svelte";
+  import ImxTools from "./ImxTools.svelte";
   let light = $state(document.documentElement.classList.contains("light"));
   let entries = $state(readHistory());
-  let page = $state<"single" | "batch" | "history">("single");
+  let page = $state<"single" | "batch" | "history" | "imx">("single");
   let query = $state("");
   const multiple = $derived(page === "batch");
   const filtered = $derived(
@@ -182,16 +183,20 @@
       <h1>
         {page === "history"
           ? "Extraction history"
-          : multiple
-            ? "Batch extraction"
-            : "Media extractor"}
+          : page === "imx"
+            ? "IMX.to tools"
+            : multiple
+              ? "Batch extraction"
+              : "Media extractor"}
       </h1>
       <p>
         {page === "history"
           ? "Reopen results saved in this browser."
-          : multiple
-            ? "Extract media from multiple posts and galleries at once."
-            : "Get direct links to images, videos, and audio from a post or gallery."}
+          : page === "imx"
+            ? "Convert IMX.to links to direct URLs or upload images to IMX.to."
+            : multiple
+              ? "Extract media from multiple posts and galleries at once."
+              : "Get direct links to images, videos, and audio from a post or gallery."}
       </p>
     </div>
     {#if page === "history" && entries.length}
@@ -208,6 +213,8 @@
   </div>
   {#if page === "history"}
     {@render historyRows(filtered)}
+  {:else if page === "imx"}
+    <ImxTools {notify} />
   {:else}
     <form
       class="panel grid grid-cols-1 gap-3"
